@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="RxInspect">
+  <meta name="theme-color" content="#1e40af">
+  <title>Pharmacy Medication Inspection</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    :root {
+      --primary:       #1e40af;
+      --primary-med:   #2563eb;
+      --primary-light: #3b82f6;
+      --yes:   #16a34a;
+      --no:    #dc2626;
+      --na:    #6b7280;
+      --bg:    #f1f5f9;
+      --card:  #ffffff;
+      --text:  #1e293b;
+      --muted: #64748b;
+      --border:#e2e8f0;
+      --radius: 12px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: calc(84px + env(safe-area-inset-bottom));
+    }
+
+    /* ── HEADER ─────────────────────────────────────────── */
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--primary);
+      color: #fff;
+      padding: 10px 14px 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.25);
+    }
+    .header-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .header-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .header-input {
+      background: rgba(255,255,255,0.15);
+      border: 1.5px solid rgba(255,255,255,0.25);
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: #fff;
+      font-size: 14px;
+      width: 100%;
+      -webkit-appearance: none;
+    }
+    .header-input::placeholder { color: rgba(255,255,255,0.55); }
+    .header-input:focus { outline: none; background: rgba(255,255,255,0.22); border-color: rgba(255,255,255,0.65); }
+    .area-input { grid-column: 1 / -1; }
+    input[type="date"].header-input::-webkit-calendar-picker-indicator { filter: invert(1); }
+
+    .progress-wrap {
+      margin-top: 7px;
+    }
+    .progress-track {
+      background: rgba(255,255,255,0.2);
+      border-radius: 20px;
+      height: 5px;
+    }
+    .progress-bar {
+      background: #4ade80;
+      border-radius: 20px;
+      height: 100%;
+      transition: width 0.35s ease;
+      min-width: 0;
+    }
+    .progress-label {
+      font-size: 10px;
+      color: rgba(255,255,255,0.75);
+      margin-top: 3px;
+      text-align: right;
+      font-weight: 500;
+    }
+
+    /* ── MAIN CONTENT ────────────────────────────────────── */
+    .main { padding: 10px 10px 0; }
+
+    /* iOS install hint */
+    .ios-hint {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      color: #1e40af;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .ios-hint button {
+      margin-left: auto;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* ── SECTION ─────────────────────────────────────────── */
+    .section {
+      background: var(--card);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+      margin-bottom: 10px;
+    }
+    .section-header {
+      background: var(--primary);
+      color: #fff;
+      padding: 11px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .section-badge {
+      background: rgba(255,255,255,0.2);
+      border-radius: 20px;
+      padding: 2px 10px;
+      font-size: 11px;
+      font-weight: 500;
+      transition: background 0.25s, color 0.25s;
+    }
+    /* Section fully complete */
+    .section-done .section-header { background: #15803d; }
+    .section-done .section-badge  { background: rgba(74,222,128,0.35); color: #dcfce7; }
+
+    /* ── ITEM ────────────────────────────────────────────── */
+    .item {
+      padding: 13px 14px;
+      border-bottom: 1px solid var(--border);
+      border-left: 4px solid transparent;
+      transition: border-color 0.2s;
+    }
+    .item:last-child { border-bottom: none; }
+    .item.answered-yes { border-left-color: var(--yes); }
+    .item.answered-no  { border-left-color: var(--no); }
+    .item.answered-na  { border-left-color: var(--na); }
+
+    .item-text {
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+
+    .item-controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+
+    /* Yes / No / N/A buttons */
+    .btn-group {
+      display: flex;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1.5px solid var(--border);
+      flex-shrink: 0;
+    }
+    .btn-group button {
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      background: #f8fafc;
+      color: var(--muted);
+      transition: background 0.15s, color 0.15s;
+      touch-action: manipulation;
+    }
+    .btn-group button:not(:last-child) { border-right: 1px solid var(--border); }
+    .btn-group button:active { opacity: 0.8; }
+    .btn-group button.yes-active  { background: var(--yes);  color: #fff; }
+    .btn-group button.no-active   { background: var(--no);   color: #fff; }
+    .btn-group button.na-active   { background: var(--na);   color: #fff; }
+
+    /* Remarks textarea */
+    .remarks-input {
+      flex: 1;
+      min-width: 120px;
+      padding: 8px 10px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--text);
+      background: #f8fafc;
+      resize: none;
+      height: 38px;
+      line-height: 1.45;
+      font-family: inherit;
+      transition: border-color 0.15s;
+    }
+    .remarks-input:focus { outline: none; border-color: var(--primary-light); background: #fff; }
+
+    /* Small extra field (expiration date) */
+    .exp-input {
+      padding: 8px 10px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--text);
+      background: #f8fafc;
+      width: 150px;
+      flex-shrink: 0;
+    }
+    .exp-input:focus { outline: none; border-color: var(--primary-light); background: #fff; }
+
+    /* ── SIGNATURES / COMMENTS FOOTER ───────────────────── */
+    .signatures {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+      margin-bottom: 10px;
+    }
+    .signatures h3 {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 12px;
+    }
+    .field-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .field-input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      color: var(--text);
+      background: #f8fafc;
+      font-family: inherit;
+      margin-bottom: 10px;
+    }
+    .field-input:focus { outline: none; border-color: var(--primary-light); background: #fff; }
+    textarea.field-input { resize: vertical; min-height: 72px; }
+
+    /* ── STICKY ACTION BAR ───────────────────────────────── */
+    .action-bar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      z-index: 100;
+      background: var(--card);
+      padding: 10px 12px;
+      padding-bottom: calc(10px + env(safe-area-inset-bottom));
+      box-shadow: 0 -2px 14px rgba(0,0,0,0.1);
+      display: flex;
+      gap: 8px;
+    }
+    .btn-export {
+      flex: 1;
+      padding: 14px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      touch-action: manipulation;
+    }
+    .btn-export:active { opacity: 0.85; transform: scale(0.98); }
+    .btn-clear {
+      padding: 14px 16px;
+      background: #fef2f2;
+      color: #dc2626;
+      border: none;
+      border-radius: 10px;
+      font-size: 18px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .btn-clear:active { opacity: 0.8; }
+
+    /* ── TOAST ───────────────────────────────────────────── */
+    .toast {
+      position: fixed;
+      bottom: calc(90px + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15,23,42,0.88);
+      color: #fff;
+      padding: 10px 22px;
+      border-radius: 24px;
+      font-size: 14px;
+      font-weight: 500;
+      z-index: 200;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!--  HEADER                                                 -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="header">
+  <div class="header-title">💊 Pharmacy Medication Inspection</div>
+  <div class="header-grid">
+    <input type="text" class="header-input area-input" id="areaInput"
+           placeholder="Area / Location being inspected…" autocomplete="off" autocorrect="off">
+    <input type="text" class="header-input" id="deptInput"
+           placeholder="Department" autocomplete="off" autocorrect="off">
+    <input type="date" class="header-input" id="dateInput">
+  </div>
+  <div class="progress-wrap">
+    <div class="progress-track">
+      <div class="progress-bar" id="progressBar" style="width:0%"></div>
+    </div>
+    <div class="progress-label" id="progressLabel">0 of 18 items completed</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!--  MAIN                                                   -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="main">
+
+  <!-- iOS install hint -->
+  <div class="ios-hint" id="iosHint" style="display:none">
+    <span>📱 Tap <strong>Share</strong> → <strong>Add to Home Screen</strong> for the best experience</span>
+    <button onclick="dismissHint()">Got it</button>
+  </div>
+
+  <!-- Sections rendered by JS -->
+  <div id="sectionsContainer"></div>
+
+  <!-- Signatures -->
+  <div class="signatures">
+    <h3>Signatures &amp; Notes</h3>
+    <label class="field-label">Inspector</label>
+    <input type="text" class="field-input" id="inspectorInput" placeholder="Inspector name" autocomplete="off">
+    <label class="field-label">Charge Nurse / Agent</label>
+    <input type="text" class="field-input" id="chargeNurseInput" placeholder="Charge Nurse or Agent name" autocomplete="off">
+    <label class="field-label">Comments</label>
+    <textarea class="field-input" id="commentsInput" placeholder="Additional comments or observations…"></textarea>
+  </div>
+
+</div><!-- /main -->
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!--  ACTION BAR                                             -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="action-bar">
+  <button class="btn-export" onclick="exportPDF()">📄 Export PDF</button>
+  <button class="btn-clear" onclick="clearForm()" title="Clear form">🗑️</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!--  SCRIPTS                                                -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  INSPECTION DATA
+// ═══════════════════════════════════════════════════════
+const SECTIONS = [
+  {
+    id: 'medications',
+    title: 'Medications',
+    items: [
+      { id: 'm1', text: 'Medications kept in stock are in date. There are no expired, recalled, deteriorated, broken, contaminated, unlabeled or mislabeled drugs.' },
+      { id: 'm2', text: 'Medications intended for internal administration are separated from medications intended for external use. Disinfectants and externals are separated from internals and injections.' },
+      { id: 'm3', text: 'High Alert Drugs, Sound Alike, Look Alike Drugs, and Hazardous Drugs are properly labeled and stored.' },
+      { id: 'm4', text: 'Multi-dose vials are labeled with a maximum of a 28 day expiration date.' },
+      { id: 'm5', text: 'Single use medications are NOT stored for reuse.' },
+      { id: 'm6', text: 'Drugs brought into the facility are sent home or authorized for use per hospital policy.' },
+      { id: 'm7', text: 'Medications are stored in a secure area.' },
+    ]
+  },
+  {
+    id: 'prepArea',
+    title: 'Medication Preparation Area',
+    items: [
+      { id: 'p1', text: 'The area is clean, uncluttered, and functionally separate from other activities.' },
+      { id: 'p2a', text: 'Poison control telephone numbers are displayed.' },
+      { id: 'p2b', text: '"NOT FOR STORAGE OF FOOD" label is displayed on refrigerator.' },
+      { id: 'p3', text: 'Computers are readily available to access electronic drug information (e.g. Lexi-Comp).' },
+    ]
+  },
+  {
+    id: 'refrigerator',
+    title: 'Refrigerator / Freezer',
+    items: [
+      { id: 'r1', text: 'Thermometer or continuous temperature monitoring device (e.g. TempTrak) is present and properly working in each refrigerator/freezer.' },
+      { id: 'r2', text: 'In areas without a continuous temperature monitoring device, temperature logs are completed no less than once daily when the patient care area is in operation.' },
+      { id: 'r3', text: 'Temperature is in accepted range of 36–46°F (2–8°C) for refrigerator, and between -13 to 14°F (-25°C to -10°C) for freezer.' },
+      { id: 'r4', text: 'All medications requiring refrigeration are properly stored.' },
+      { id: 'r5', text: 'Food is not present and interior of the refrigerator/freezer is clean.' },
+      { id: 'r6', text: 'Refrigerator/freezer is free of expired medications and partially used single dose vials.' },
+    ]
+  },
+  {
+    id: 'misc',
+    title: 'Miscellaneous',
+    items: [
+      {
+        id: 'x1',
+        text: 'Emergency code cart is NOT expired. Check all Adult, Pediatric, Neonatal carts, Stroke Kits, Code Gray boxes — all must be sealed, secured, in date, and documented.',
+        hasExpDate: true
+      },
+      { id: 'x2', text: 'Findings have been communicated to the Charge Nurse or Agent. Discrepancies have been communicated to the person in charge.' },
+    ]
+  }
+];
+
+const TOTAL_ITEMS = SECTIONS.reduce((s, sec) => s + sec.items.length, 0);
+
+// ═══════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════
+let state = {};
+
+function initState() {
+  const saved = localStorage.getItem('rxinspect_v2');
+  if (saved) { try { state = JSON.parse(saved); } catch(e) { state = {}; } }
+
+  SECTIONS.forEach(sec => {
+    if (!state[sec.id]) state[sec.id] = {};
+    sec.items.forEach(item => {
+      if (!state[sec.id][item.id]) state[sec.id][item.id] = { answer: null, remarks: '', expDate: '' };
+    });
+  });
+
+  if (!state.meta) state.meta = {};
+  if (!state.meta.date) state.meta.date = new Date().toISOString().split('T')[0];
+}
+
+function saveState() {
+  state.meta = {
+    area:       document.getElementById('areaInput').value,
+    dept:       document.getElementById('deptInput').value,
+    date:       document.getElementById('dateInput').value,
+    inspector:  document.getElementById('inspectorInput').value,
+    chargeNurse:document.getElementById('chargeNurseInput').value,
+    comments:   document.getElementById('commentsInput').value,
+  };
+  localStorage.setItem('rxinspect_v2', JSON.stringify(state));
+}
+
+// ═══════════════════════════════════════════════════════
+//  RENDER
+// ═══════════════════════════════════════════════════════
+function answerClass(answer) {
+  if (!answer) return '';
+  if (answer === 'Yes') return 'answered-yes';
+  if (answer === 'No')  return 'answered-no';
+  return 'answered-na';
+}
+function btnClass(answer, val) {
+  if (val === 'Yes' && answer === 'Yes') return 'yes-active';
+  if (val === 'No'  && answer === 'No')  return 'no-active';
+  if (val === 'N/A' && answer === 'N/A') return 'na-active';
+  return '';
+}
+
+// Update a section's badge colour + done state — call whenever answers change
+function refreshSectionBadge(secId) {
+  const sec = SECTIONS.find(s => s.id === secId);
+  const answered = sec.items.filter(it => state[secId][it.id].answer).length;
+  const total    = sec.items.length;
+  const done     = answered === total;
+  const partial  = answered > 0 && !done;
+
+  const badge  = document.getElementById(`badge-${secId}`);
+  const secDiv = document.getElementById(`sec-${secId}`);
+  if (!badge) return;
+
+  badge.textContent       = `${answered}/${total}`;
+  badge.style.background  = done    ? 'rgba(74,222,128,0.35)'
+                          : partial ? 'rgba(251,191,36,0.28)'
+                          :           '';
+  badge.style.color       = done    ? '#dcfce7'
+                          : partial ? '#fef9c3'
+                          :           '';
+  secDiv?.classList.toggle('section-done', done);
+}
+
+function renderAll() {
+  const container = document.getElementById('sectionsContainer');
+  container.innerHTML = '';
+
+  SECTIONS.forEach(sec => {
+    const div = document.createElement('div');
+    div.className = 'section';
+    div.id = `sec-${sec.id}`;
+
+    div.innerHTML = `
+      <div class="section-header">
+        ${sec.title}
+        <span class="section-badge" id="badge-${sec.id}"></span>
+      </div>
+      <div id="items-${sec.id}"></div>
+    `;
+    container.appendChild(div);
+
+    const itemsContainer = div.querySelector(`#items-${sec.id}`);
+    sec.items.forEach(item => {
+      itemsContainer.appendChild(renderItem(sec.id, item));
+    });
+
+    refreshSectionBadge(sec.id);   // set initial badge colour
+  });
+
+  // Restore header + footer fields
+  const m = state.meta || {};
+  document.getElementById('areaInput').value        = m.area        || '';
+  document.getElementById('deptInput').value        = m.dept        || '';
+  document.getElementById('dateInput').value        = m.date        || new Date().toISOString().split('T')[0];
+  document.getElementById('inspectorInput').value   = m.inspector   || '';
+  document.getElementById('chargeNurseInput').value = m.chargeNurse || '';
+  document.getElementById('commentsInput').value    = m.comments    || '';
+
+  updateProgress();
+}
+
+function renderItem(secId, item) {
+  const st = state[secId][item.id];
+  const wrapper = document.createElement('div');
+  wrapper.className = `item ${answerClass(st.answer)}`;
+  wrapper.id = `item-${item.id}`;
+
+  const expField = item.hasExpDate
+    ? `<input type="text" class="exp-input" placeholder="Cart expiry date…"
+              id="exp-${item.id}" value="${st.expDate || ''}"
+              oninput="onExpDate('${secId}','${item.id}',this.value)">`
+    : '';
+
+  wrapper.innerHTML = `
+    <div class="item-text">${item.text}</div>
+    <div class="item-controls">
+      <div class="btn-group">
+        <button class="${btnClass(st.answer,'Yes')}" onclick="setAnswer('${secId}','${item.id}','Yes')">Yes</button>
+        <button class="${btnClass(st.answer,'No')}"  onclick="setAnswer('${secId}','${item.id}','No')">No</button>
+        <button class="${btnClass(st.answer,'N/A')}" onclick="setAnswer('${secId}','${item.id}','N/A')">N/A</button>
+      </div>
+      ${expField}
+      <textarea class="remarks-input" placeholder="Remarks…"
+                id="rmk-${item.id}"
+                oninput="onRemarks('${secId}','${item.id}',this.value)">${st.remarks}</textarea>
+    </div>
+  `;
+  return wrapper;
+}
+
+// ═══════════════════════════════════════════════════════
+//  USER ACTIONS
+// ═══════════════════════════════════════════════════════
+function setAnswer(secId, itemId, val) {
+  const st = state[secId][itemId];
+  st.answer = (st.answer === val) ? null : val;   // tap again to deselect
+
+  const wrapper = document.getElementById(`item-${itemId}`);
+  wrapper.className = `item ${answerClass(st.answer)}`;
+
+  const btns = wrapper.querySelectorAll('.btn-group button');
+  btns[0].className = btnClass(st.answer, 'Yes');
+  btns[1].className = btnClass(st.answer, 'No');
+  btns[2].className = btnClass(st.answer, 'N/A');
+
+  refreshSectionBadge(secId);
+
+  saveState();
+  updateProgress();
+}
+
+function onRemarks(secId, itemId, val) {
+  state[secId][itemId].remarks = val;
+  saveState();
+}
+
+function onExpDate(secId, itemId, val) {
+  state[secId][itemId].expDate = val;
+  saveState();
+}
+
+function updateProgress() {
+  let answered = 0;
+  SECTIONS.forEach(sec => {
+    sec.items.forEach(it => { if (state[sec.id][it.id].answer) answered++; });
+  });
+  const pct = Math.round((answered / TOTAL_ITEMS) * 100);
+  document.getElementById('progressBar').style.width = `${pct}%`;
+  document.getElementById('progressLabel').textContent = `${answered} of ${TOTAL_ITEMS} items completed (${pct}%)`;
+}
+
+function clearForm() {
+  if (!confirm('Clear all form data? This cannot be undone.')) return;
+  localStorage.removeItem('rxinspect_v2');
+  state = {};
+  initState();
+  renderAll();
+  showToast('Form cleared');
+}
+
+function dismissHint() {
+  document.getElementById('iosHint').style.display = 'none';
+  localStorage.setItem('iosHintDismissed', '1');
+}
+
+// ═══════════════════════════════════════════════════════
+//  TOAST
+// ═══════════════════════════════════════════════════════
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+// ═══════════════════════════════════════════════════════
+//  PDF EXPORT
+// ═══════════════════════════════════════════════════════
+async function exportPDF() {
+  saveState();
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
+  const PW = doc.internal.pageSize.getWidth();
+  const PH = doc.internal.pageSize.getHeight();
+  const M  = 14;
+  const CW = PW - M * 2;
+  const meta = state.meta || {};
+
+  // ── Page header ──
+  doc.setFillColor(30, 64, 175);
+  doc.rect(0, 0, PW, 37, 'F');
+
+  // Title
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14);
+  doc.text('Pharmacy Medication Inspection Record', PW / 2, 9, { align: 'center' });
+
+  // Three structured info boxes: Area | Department | Date
+  const boxW = (CW - 4) / 3;
+  const bY = 12, bH = 19;
+  [[meta.area || 'Not specified', 'Area / Location'],
+   [meta.dept || 'Not specified', 'Department'],
+   [meta.date || 'Not specified', 'Date']].forEach(([val, label], i) => {
+    const bX = M + i * (boxW + 2);
+    doc.setFillColor(37, 99, 235);
+    doc.roundedRect(bX, bY, boxW, bH, 1.5, 1.5, 'F');
+    // Label (small, light blue)
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.5);
+    doc.setTextColor(147, 197, 253);
+    doc.text(label.toUpperCase(), bX + 3, bY + 6);
+    // Value (bold, white)
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(255, 255, 255);
+    const shortVal = doc.splitTextToSize(String(val), boxW - 6)[0];
+    doc.text(shortVal, bX + 3, bY + 14);
+  });
+
+  let y = 42;
+  doc.setTextColor(0, 0, 0);
+
+  // ── Sections ──
+  for (const sec of SECTIONS) {
+    // Section heading bar
+    if (y > PH - 60) { doc.addPage(); y = M; }
+
+    const secAnswered = sec.items.filter(it => state[sec.id][it.id].answer).length;
+    const secDone     = secAnswered === sec.items.length;
+    doc.setFillColor(...(secDone ? [21, 128, 61] : [37, 99, 235]));
+    doc.rect(M, y, CW, 8, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.text(sec.title, M + 3, y + 5.5);
+    // Answered count right-aligned
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.text(`${secAnswered} / ${sec.items.length} answered`, M + CW - 3, y + 5.5, { align: 'right' });
+    y += 9;
+
+    const rows = sec.items.map(item => {
+      const st = state[sec.id][item.id];
+      const remarks = (st.remarks || '') + (item.hasExpDate && st.expDate ? `\nCart Exp: ${st.expDate}` : '');
+      return [
+        item.text,
+        st.answer === 'Yes' ? '✓' : '',
+        st.answer === 'No'  ? '✓' : '',
+        st.answer === 'N/A' ? '✓' : '',
+        remarks,
+      ];
+    });
+
+    doc.autoTable({
+      startY: y,
+      head: [['Checklist Item', 'Yes', 'No', 'N/A', 'Remarks']],
+      body: rows,
+      theme: 'grid',
+      styles: {
+        fontSize: 8.5,
+        cellPadding: { top: 3, right: 3, bottom: 3, left: 3 },
+        valign: 'middle',
+        lineColor: [210, 220, 235],
+        lineWidth: 0.25,
+        textColor: [30, 41, 59],
+        minCellHeight: 12,          // guarantees room for fixed-size badge on every row
+      },
+      headStyles: {
+        fillColor: [239, 246, 255],
+        textColor: [30, 64, 175],
+        fontStyle: 'bold',
+        fontSize: 8.5,
+        minCellHeight: 8,
+      },
+      columnStyles: {
+        0: { cellWidth: CW * 0.50, valign: 'top' },
+        1: { cellWidth: CW * 0.09, halign: 'center' },
+        2: { cellWidth: CW * 0.09, halign: 'center' },
+        3: { cellWidth: CW * 0.09, halign: 'center' },
+        4: { cellWidth: CW * 0.23, valign: 'top' },
+      },
+      willDrawCell(data) {
+        // Suppress the raw '✓' text — we'll draw custom badges instead
+        if (data.section === 'body' && data.column.index >= 1 && data.column.index <= 3 && data.cell.raw === '✓') {
+          data.cell.text = [''];
+        }
+      },
+      didDrawCell(data) {
+        if (data.section !== 'body') return;
+        if (data.column.index < 1 || data.column.index > 3) return;
+        if (data.cell.raw !== '✓') return;
+
+        const { x, y, width, height } = data.cell;
+        const cx = x + width / 2;
+        const cy = y + height / 2;
+        const r   = 3.2;   // fixed 3.2 mm — identical on every row regardless of height
+        const col = data.column.index;
+
+        // Filled coloured circle
+        const fill = col === 1 ? [22, 163, 74] : col === 2 ? [220, 38, 38] : [107, 114, 128];
+        doc.setFillColor(...fill);
+        doc.circle(cx, cy, r, 'F');
+
+        // White symbol drawn with lines (works with all standard fonts)
+        doc.setDrawColor(255, 255, 255);
+        doc.setLineWidth(r * 0.24);
+        doc.setLineCap('round');
+        doc.setLineJoin('round');
+
+        if (col === 1) {
+          // ✓ Checkmark: short left leg then sweeping right leg
+          doc.line(cx - r * 0.44, cy - r * 0.02, cx - r * 0.06, cy + r * 0.44);
+          doc.line(cx - r * 0.06, cy + r * 0.44, cx + r * 0.52, cy - r * 0.38);
+        } else if (col === 2) {
+          // ✕ X mark: two diagonal strokes
+          doc.line(cx - r * 0.38, cy - r * 0.38, cx + r * 0.38, cy + r * 0.38);
+          doc.line(cx + r * 0.38, cy - r * 0.38, cx - r * 0.38, cy + r * 0.38);
+        } else {
+          // N/A: single horizontal dash
+          doc.line(cx - r * 0.42, cy, cx + r * 0.42, cy);
+        }
+
+        // Reset drawing state so subsequent cells aren't affected
+        doc.setLineWidth(0.25);
+        doc.setDrawColor(210, 220, 235);
+        doc.setLineCap('butt');
+      },
+      margin: { left: M, right: M },
+    });
+
+    y = doc.lastAutoTable.finalY + 6;
+  }
+
+  // ── Signatures block ──
+  if (y > PH - 65) { doc.addPage(); y = M; }
+
+  const sigH = meta.comments ? 70 : 62;
+  doc.setFillColor(248, 250, 252);
+  doc.rect(M, y, CW, sigH, 'F');
+  doc.setDrawColor(200, 210, 230);
+  doc.setLineWidth(0.3);
+  doc.rect(M, y, CW, sigH);
+
+  // Section title
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(30, 64, 175);
+  doc.text('Signatures & Completion', M + 4, y + 8);
+
+  // Helper: draw a labelled signature field with a real underline
+  const drawSigField = (label, value, x, lineY, lineW) => {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);   // muted label
+    doc.text(label, x, lineY - 8);
+    if (value) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9);
+      doc.setTextColor(30, 41, 59);
+      doc.text(value, x, lineY - 1);
+    }
+    doc.setDrawColor(150, 170, 200);
+    doc.setLineWidth(0.4);
+    doc.line(x, lineY, x + lineW, lineY);
+  };
+
+  const colL = M + 4;
+  const colR = M + CW / 2 + 4;
+  const fieldW = CW / 2 - 10;
+  const dateW  = 35;
+
+  // Row 1 — Inspector
+  drawSigField('Inspector', meta.inspector || '', colL, y + 24, fieldW);
+  drawSigField('Date', meta.date || '', colR, y + 24, dateW);
+
+  // Row 2 — Charge Nurse
+  drawSigField('Charge Nurse / Agent', meta.chargeNurse || '', colL, y + 42, fieldW);
+  drawSigField('Date', meta.date || '', colR, y + 42, dateW);
+
+  // Comments
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text('Comments', colL, y + 52);
+  if (meta.comments) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(30, 41, 59);
+    const commentLines = doc.splitTextToSize(meta.comments, CW - 10);
+    doc.text(commentLines, colL, y + 59);
+  } else {
+    doc.setDrawColor(150, 170, 200);
+    doc.setLineWidth(0.4);
+    doc.line(colL, y + 59, M + CW - 4, y + 59);
+  }
+
+  // ── Summary row ──
+  y += sigH + 4;
+  if (y > PH - 20) { doc.addPage(); y = M; }
+
+  let yes = 0, no = 0, na = 0;
+  SECTIONS.forEach(sec => sec.items.forEach(it => {
+    const a = state[sec.id][it.id].answer;
+    if (a === 'Yes') yes++;
+    else if (a === 'No') no++;
+    else if (a === 'N/A') na++;
+  }));
+  const unanswered = TOTAL_ITEMS - yes - no - na;
+
+  doc.setFillColor(239, 246, 255);
+  doc.rect(M, y, CW, 13, 'F');
+  doc.setDrawColor(200, 215, 240);
+  doc.setLineWidth(0.3);
+  doc.rect(M, y, CW, 13);
+
+  // Draw inline coloured dots + counts
+  const sumItems = [
+    { label: 'Yes', count: yes,         color: [22,163,74]   },
+    { label: 'No',  count: no,          color: [220,38,38]   },
+    { label: 'N/A', count: na,          color: [107,114,128] },
+    { label: 'Unanswered', count: unanswered, color: [203,213,225] },
+  ];
+  const segW = CW / sumItems.length;
+  sumItems.forEach(({ label, count, color }, i) => {
+    const sx = M + i * segW + segW / 2;
+    const sy = y + 6.5;
+    doc.setFillColor(...color);
+    doc.circle(sx - 16, sy, 2.2, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(...color);
+    doc.text(String(count), sx - 11, sy + 1);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(80, 100, 130);
+    doc.text(label, sx - 11 + doc.getTextWidth(String(count)) + 1.5, sy + 1);
+  });
+
+  // ── Page numbers ──
+  const pages = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i);
+    doc.setFontSize(7);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(160, 160, 160);
+    doc.text(
+      `Generated: ${new Date().toLocaleString()}   |   Page ${i} of ${pages}`,
+      PW / 2, PH - 6, { align: 'center' }
+    );
+  }
+
+  // ── Save ──
+  const dateStr  = (meta.date  || new Date().toISOString().split('T')[0]).replace(/-/g, '');
+  const areaStr  = (meta.area  || 'Inspection').replace(/[^a-zA-Z0-9]/g, '_').substring(0, 25);
+  doc.save(`PharmacyInspection_${areaStr}_${dateStr}.pdf`);
+  showToast('✓ PDF saved!');
+}
+
+// ═══════════════════════════════════════════════════════
+//  AUTOSAVE ON TEXT INPUT
+// ═══════════════════════════════════════════════════════
+['areaInput','deptInput','dateInput','inspectorInput','chargeNurseInput','commentsInput'].forEach(id => {
+  document.getElementById(id)?.addEventListener('input', saveState);
+});
+
+// ═══════════════════════════════════════════════════════
+//  SERVICE WORKER
+// ═══════════════════════════════════════════════════════
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// ═══════════════════════════════════════════════════════
+//  IOS INSTALL HINT
+// ═══════════════════════════════════════════════════════
+const isIOS = /iphone|ipad|ipod/.test(navigator.userAgent.toLowerCase());
+const isStandalone = navigator.standalone || window.matchMedia('(display-mode: standalone)').matches;
+if (isIOS && !isStandalone && !localStorage.getItem('iosHintDismissed')) {
+  document.getElementById('iosHint').style.display = 'flex';
+}
+
+// ═══════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════
+initState();
+renderAll();
+</script>
+</body>
+</html>
